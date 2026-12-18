@@ -113,6 +113,7 @@ fieldset .stack { gap: 4px; }
 .footer { padding-block: 20px; border-top: 1px solid var(--line); }
 
 :focus-visible { outline: 3px solid #a35406; outline-offset: 3px; }
+#app:focus, #step-content h2:focus { outline: none; }
 .skip { position: absolute; left: 8px; top: -80px; }
 .skip:focus { top: 8px; background: white; padding: 10px; }
 .thumb {

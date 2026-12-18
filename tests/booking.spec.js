@@ -23,6 +23,9 @@ test('T05: данные и услуга восстанавливаются по�
 
   await page.reload();
   await expect(page).toHaveURL(/\/booking\/2\/3$/);
+  const heading = page.getByRole('heading', {name: 'Дополнительные услуги'});
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style', 'none');
   await expect(page.getByRole('checkbox', {name: /Проектор/})).toBeChecked();
   await expect(page.locator('#total')).toHaveText(/2\s900/);
   await page.getByRole('button', {name: 'Назад', exact: true}).click();
