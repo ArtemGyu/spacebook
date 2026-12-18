@@ -6,6 +6,14 @@
 
 Требуется Node.js 22.12 или новее. Выполняйте команды из папки с `package.json`.
 
+В PowerShell на Windows:
+
+```powershell
+npm.cmd run dev
+```
+
+В остальных терминалах:
+
 ```sh
 npm run dev
 ```
@@ -13,6 +21,8 @@ npm run dev
 Откройте [http://127.0.0.1:4173](http://127.0.0.1:4173). Для этого режима установка зависимостей не требуется. Запуск через `file://` не поддерживается.
 
 ## Тесты и сборка
+
+В PowerShell используйте `npm.cmd` и `npx.cmd` в командах ниже. Например, `npm.cmd run build` и `npx.cmd playwright install chromium`.
 
 ```sh
 npm ci
