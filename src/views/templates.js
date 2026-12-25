@@ -6,7 +6,22 @@ export const step1 = `<div class="stack"><h2>Помещение</h2><div class="
 export const step2 = `<div class="stack"><h2>Дата и время</h2><div class="time-fields"><div><label>Дата<input name="date" type="date" required></label></div><div><label>Начало (час)<input name="startHour" type="number" step="1" required></label></div><div><label>Продолжительность (ч)<input name="hours" type="number" step="1" required></label></div><div><label>Количество участников<input name="people" type="number" min="1" step="1" required></label></div></div><div id="availability" class="notice stack" hidden></div></div>`;
 export const step3 = `<h2>Дополнительные услуги</h2><fieldset><legend>Выберите услуги</legend><div id="service-options" class="stack"></div></fieldset>`;
 export const step4 = `<div class="stack"><h2>Проверьте данные</h2><div id="review" class="stack"></div></div>`;
-export const confirmation = `<section class="panel stack"><h1>Бронирование оформлено</h1><div id="booking-result" class="stack"></div><div class="actions"><a class="button" data-route href="/my-bookings">Мои бронирования</a><a class="button secondary" data-route href="/spaces">В каталог</a></div></section>`;
+export const confirmation = `
+  <section class="panel stack">
+    <h1>Бронирование оформлено</h1>
+    <div id="booking-result" class="stack"></div>
+    <div class="actions">
+      <a class="button" data-route href="/my-bookings">Мои бронирования</a>
+      <a class="button secondary" data-route href="/spaces">В каталог</a>
+      <button class="secondary" type="button" id="print-booking">Печать подтверждения</button>
+    </div>
+  </section>
+  <section class="booking-print" aria-labelledby="booking-print-title">
+    <p>SpaceBook</p>
+    <h1 id="booking-print-title">Подтверждение бронирования</h1>
+    <dl id="booking-print-details"></dl>
+  </section>
+`;
 export const history = `<h1>Мои бронирования</h1><div id="bookings-list" class="grid"></div>`;
 export const notFound = `<section class="panel"><h1>404 — Страница не найдена</h1><a class="button" data-route href="/">На главную</a></section>`;
 export function card() {

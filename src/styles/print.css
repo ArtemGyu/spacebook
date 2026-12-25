@@ -1,0 +1,64 @@
+.booking-print {
+  display: none;
+}
+
+@page booking-confirmation {
+  size: A4 portrait;
+  margin: 18mm;
+}
+
+@media print {
+  body:has(.booking-print) {
+    background: white;
+  }
+
+  body:has(.booking-print) > :not(#app),
+  #app:has(.booking-print) > :not(.booking-print) {
+    display: none;
+  }
+
+  #app:has(.booking-print) {
+    display: block;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .booking-print {
+    display: block;
+    page: booking-confirmation;
+    font: 11pt/1.5 system-ui, sans-serif;
+  }
+
+  .booking-print h1 {
+    margin-top: 2mm;
+    font-size: 20pt;
+  }
+
+  .booking-print dl {
+    margin: 6mm 0 0;
+  }
+
+  .booking-print dl > div {
+    display: grid;
+    grid-template-columns: 39mm minmax(0, 1fr);
+    gap: 5mm;
+    padding: 2.5mm 0;
+    border-bottom: 0.25mm solid var(--line);
+    break-inside: avoid;
+  }
+
+  .booking-print dt {
+    color: var(--muted);
+  }
+
+  .booking-print dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .booking-print dl > div:last-child dd {
+    font-weight: 700;
+  }
+}

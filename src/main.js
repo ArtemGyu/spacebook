@@ -48,14 +48,35 @@ function renderDetail(room, services) {
 function renderConfirmation(booking, room, services) {
   show(templates.confirmation);
   const names = services.filter(service => booking.serviceIds.includes(service.id)).map(service => service.name);
-  const price = element('p', `Бронь № ${booking.id} · ${money(booking.total)}`);
+  const date = dateLabel(booking.date);
+  const time = interval(booking);
+  const serviceList = names.length ? names.join(', ') : 'Без дополнительных услуг';
+  const total = money(booking.total);
+  const price = element('p', `Бронь № ${booking.id} · ${total}`);
   price.className = 'price';
   document.querySelector('#booking-result').append(
     price,
     element('p', room.name),
-    element('p', `${dateLabel(booking.date)} · ${interval(booking)} · Участников: ${booking.people}`),
-    element('p', names.length ? `Услуги: ${names.join(', ')}` : 'Без дополнительных услуг'),
+    element('p', `${date} · ${time} · Участников: ${booking.people}`),
+    element('p', names.length ? `Услуги: ${serviceList}` : serviceList),
   );
+
+  const printDetails = document.querySelector('#booking-print-details');
+  const fields = [
+    ['Номер брони', booking.id],
+    ['Помещение', room.name],
+    ['Дата', date],
+    ['Время', time],
+    ['Участники', booking.people],
+    ['Услуги', serviceList],
+    ['Итоговая стоимость', total],
+  ];
+  for (const [label, value] of fields) {
+    const row = document.createElement('div');
+    row.append(element('dt', label), element('dd', value));
+    printDetails.append(row);
+  }
+  document.querySelector('#print-booking').addEventListener('click', () => window.print());
 }
 
 function renderHistory(bookings, rooms) {
