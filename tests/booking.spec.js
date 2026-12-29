@@ -82,6 +82,7 @@ test('T10–T11: после реального 409 можно исправить
   expect(created.total).toBe(2900);
   await expect(page).toHaveURL(new RegExp(`/confirmation/${created.id}$`));
   await expect(page.getByText(new RegExp(`Бронь № ${created.id} · 2\\s900`))).toBeVisible();
+  await expect(page.getByRole('group', {name: 'История черновика'})).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('spacebook:draft:v1'))).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Бронирование оформлено'})).toBeVisible();

@@ -53,6 +53,7 @@ main {
 .space-card { grid-template-rows: auto 1fr auto auto auto; }
 .space-card .button { justify-self: start; }
 .time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.draft-history { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .button, button {
   display: inline-block;

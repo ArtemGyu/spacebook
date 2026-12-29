@@ -1,11 +1,15 @@
 import {calculatePrice} from '../domain/pricing.js';
 import {validateDraft, validateStep} from '../domain/validation.js';
 import {api} from '../services/api.js';
-import {getDraft, resetDraft, saveDraft, selectRoom, updateDraft} from '../state/draft.js';
+import {
+  canRedo, canUndo, finishDraftEdit, getDraft, persistDraft, redoDraft, resetDraft,
+  selectRoom, undoDraft, updateDraft,
+} from '../state/draft.js';
 import {dateLabel, element, interval, money} from './format.js';
 import {booking, step1, step2, step3, step4} from './templates.js';
 
 const steps = [step1, step2, step3, step4];
+const timeFields = ['date', 'startHour', 'hours', 'people'];
 const serverErrorSteps = {
   'Неверные данные': 1,
   'Помещение не найдено': 1,
@@ -91,6 +95,7 @@ async function showAvailability(panel, draft, tariffs, signal, useTime) {
 export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, meta}, context) {
   const {navigate, notice, signal} = context;
   const url = target => `/booking/${id}/${target}`;
+  finishDraftEdit();
   if (getDraft()?.spaceId !== id) {
     if (step !== 1) {
       navigate(url(1), {replace: true});
@@ -115,6 +120,8 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
   const form = app.querySelector('#booking-form');
   const next = form.querySelector('#next-step');
   const prev = form.querySelector('#prev-step');
+  const undo = form.querySelector('#undo-draft');
+  const redo = form.querySelector('#redo-draft');
   const cancel = form.querySelector('#cancel-draft');
   const errorBox = form.querySelector('#form-error');
   const availability = form.querySelector('#availability');
@@ -127,19 +134,47 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
     showSummary(summary, total, getDraft(), room, meta, tariffs, services);
   }
 
-  function readFields() {
+  function syncHistoryButtons() {
+    undo.disabled = Boolean(pending) || !canUndo();
+    redo.disabled = Boolean(pending) || !canRedo();
+  }
+
+  function readFields(editedField) {
     if (step === 2) {
       updateDraft({
         date: fields.date.value,
         startHour: Number.isFinite(fields.startHour.valueAsNumber) ? fields.startHour.valueAsNumber : null,
         hours: Number.isFinite(fields.hours.valueAsNumber) ? fields.hours.valueAsNumber : null,
         people: Number.isFinite(fields.people.valueAsNumber) ? fields.people.valueAsNumber : null,
-      });
+      }, editedField);
     } else if (step === 3) {
       const checked = form.querySelectorAll('[name="serviceIds"]:checked');
       updateDraft({serviceIds: Array.from(checked, field => field.value)});
     }
     refreshSummary();
+    syncHistoryButtons();
+  }
+
+  function displayDraft(current) {
+    if (step === 1) {
+      fields.spaceId.value = current.spaceId;
+    } else if (step === 2) {
+      for (const key of timeFields) fields[key].value = current[key] ?? '';
+    } else if (step === 3) {
+      for (const input of form.querySelectorAll('[name="serviceIds"]')) {
+        input.checked = current.serviceIds.includes(input.value);
+      }
+    } else {
+      const price = calculatePrice(room, current, services, tariffs);
+      const selected = availableServices.filter(service => current.serviceIds.includes(service.id));
+      const serviceList = selected.map(service => `${service.name} (${money(service.price)})`).join(', ');
+      form.querySelector('#review').replaceChildren(
+        element('p', room.name),
+        element('p', `${dateLabel(current.date)} · ${interval(current)} · Участников: ${current.people}`),
+        element('p', serviceList || 'Без дополнительных услуг'),
+        element('p', `Итого: ${money(price.total)}`),
+      );
+    }
   }
 
   function clearErrors() {
@@ -148,19 +183,40 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
     if (availability) availability.hidden = true;
   }
 
+  function restoreHistory(move) {
+    if (pending) return;
+    const restored = move();
+    if (!restored) return;
+    if (restored.spaceId !== id) {
+      navigate(`/booking/${restored.spaceId}/${step}`, {replace: true});
+      return;
+    }
+
+    const firstIncomplete = validateDraft(restored, room, meta, tariffs).step;
+    if (step > firstIncomplete) {
+      navigate(url(firstIncomplete), {replace: true});
+      return;
+    }
+
+    displayDraft(restored);
+    clearErrors();
+    refreshSummary();
+    syncHistoryButtons();
+  }
+
   function syncPending() {
     const busy = Boolean(pending);
     prev.disabled = busy;
     cancel.disabled = busy;
     next.disabled = busy;
     next.textContent = busy ? 'Подтверждаем…' : step === 4 ? 'Подтвердить' : 'Продолжить';
+    syncHistoryButtons();
   }
 
   if (step === 1) {
     for (const item of rooms) {
       fields.spaceId.add(new Option(item.name, item.id));
     }
-    fields.spaceId.value = id;
     form.querySelector('#room-capacity').textContent = `Вместимость: ${room.capacity} чел.`;
     fields.spaceId.addEventListener('change', () => {
       const selected = rooms.find(item => item.id === Number(fields.spaceId.value));
@@ -176,9 +232,6 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
     fields.hours.min = tariffs.minHours;
     fields.hours.max = tariffs.maxHours;
     fields.people.max = room.capacity;
-    for (const key of ['date', 'startHour', 'hours', 'people']) {
-      fields[key].value = draft[key] ?? '';
-    }
   } else if (step === 3) {
     const options = form.querySelector('#service-options');
     if (!availableServices.length) options.append(element('p', 'Для этого помещения нет дополнительных услуг.'));
@@ -189,27 +242,20 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
       input.type = 'checkbox';
       input.name = 'serviceIds';
       input.value = service.id;
-      input.checked = draft.serviceIds.includes(service.id);
       label.append(input, element('span', `${service.name} · ${money(service.price)}`));
       options.append(label);
     }
-  } else {
-    const price = calculatePrice(room, draft, services, tariffs);
-    const selected = availableServices.filter(service => draft.serviceIds.includes(service.id));
-    const serviceList = selected.map(service => `${service.name} (${money(service.price)})`).join(', ');
-    form.querySelector('#review').append(
-      element('p', room.name),
-      element('p', `${dateLabel(draft.date)} · ${interval(draft)} · Участников: ${draft.people}`),
-      element('p', serviceList || 'Без дополнительных услуг'),
-      element('p', `Итого: ${money(price.total)}`),
-    );
   }
 
-  form.addEventListener('input', () => {
+  form.addEventListener('input', event => {
     if (step !== 2 && step !== 3) return;
-    readFields();
+    readFields(step === 2 ? event.target.name : undefined);
     clearErrors();
   });
+  form.addEventListener('change', finishDraftEdit);
+  form.addEventListener('focusout', finishDraftEdit);
+  undo.addEventListener('click', () => restoreHistory(undoDraft));
+  redo.addEventListener('click', () => restoreHistory(redoDraft));
   prev.addEventListener('click', () => navigate(step > 1 ? url(step - 1) : `/spaces/${id}`));
   cancel.addEventListener('click', () => {
     if (!window.confirm('Удалить черновик бронирования?')) return;
@@ -219,6 +265,7 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (pending) return;
+    finishDraftEdit();
     readFields();
     const submitted = getDraft();
     const result = validateStep(step, submitted, room, meta, tariffs);
@@ -247,7 +294,7 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
     } catch (error) {
       if (signal.aborted) return;
       if (error.status === 409) {
-        saveDraft(submitted);
+        persistDraft();
         navigate(url(2), {replace: true, notice: {message: error.message, conflict: true}});
       } else if (error.status === 422) {
         const target = serverErrorSteps[error.message] ?? 2;
@@ -261,6 +308,7 @@ export function renderBooking(app, {id, step}, {room, rooms, services, tariffs, 
     }
   });
 
+  displayDraft(draft);
   refreshSummary();
   syncPending();
   pending?.then(syncPending, syncPending);
